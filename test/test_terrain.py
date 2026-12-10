@@ -5,10 +5,36 @@ import xmlrunner
 from Terrain import Terrain, Case
 
 class TestTerrain(unittest.TestCase):
-
     def test_chargement(self):
-        # TODO
-        self.fail()
+
+      terrain1 = Terrain()
+      terrain1.charger("terrains/t1.txt")
+      self.assertEqual(terrain1.hauteur, 10)
+      self.assertEqual(terrain1.largeur, 21)
+      self.assertEqual(terrain1.get_entree(), (9, 17))
+      clients_t1 = [
+        (2, 10),
+        (4, 17),
+        (7, 6)
+       ]
+      self.assertEqual(terrain1.get_clients(), clients_t1)
+
+      terrain2 = Terrain()
+      terrain2.charger("terrains/t2.txt")
+      self.assertEqual(terrain2.hauteur, 10)
+      self.assertEqual(terrain2.largeur, 21)
+      self.assertEqual(terrain2.get_entree(), (5, 4))
+      clients_t2 = [
+        (1, 3),
+        (1, 20),
+        (3, 9),
+        (6, 19),
+        (8, 7),
+        (8, 19),
+        (9, 3)
+      ]
+      self.assertEqual(terrain2.get_clients(), clients_t2)
+
 
     def test_get_entree(self):
         t = Terrain()
