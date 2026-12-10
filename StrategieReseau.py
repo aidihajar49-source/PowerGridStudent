@@ -1,4 +1,4 @@
-
+import heapq
 from Terrain import Terrain, Case
 
 class StrategieReseau:
@@ -51,14 +51,12 @@ class StrategieReseauManuelle(StrategieReseau):
 
         print("\n========== CONFIGURATION MANUELLE ==========")
 
-        # 1. Recuperer la position de l'entree
         position_entree = t.get_entree()
 
         if position_entree == (-1, -1):
             print("Erreur : aucune entree sur le terrain.")
             return -1, {}, []
 
-        # 2. Creer automatiquement le noeud d'entree
         noeud_entree = 0
 
         noeuds = {0: position_entree}
@@ -72,7 +70,7 @@ class StrategieReseauManuelle(StrategieReseau):
         print("\nTerrain initial :")
         t.afficher()
 
-        # 4. Menu principal
+      
         while True:
 
             print("\n========== MENU PRINCIPAL ==========")
@@ -200,7 +198,195 @@ class StrategieReseauManuelle(StrategieReseau):
         return noeud_entree, noeuds, arcs
 
 class StrategieReseauAuto(StrategieReseau):
+
     def configurer(self, t: Terrain) -> tuple[int, dict[int, tuple[int, int]], list[tuple[int, int]]]:
-        # TODO
-        return -1, {}, []
+
+        print("\n========== CONFIGURATION AUTOMATIQUE ==========")
+
+        # 1. Recuperer l'entree et les clients
+        position_entree = t.get_entree()
+        clients = t.get_clients()
+
+        if position_entree == (-1, -1):
+            print("Erreur : aucune entree sur le terrain.")
+            return -1, {}, []
+
+        if not clients:
+            print("Aucun client sur le terrain.")
+            return -1, {}, []
+
+        # 2. Initialiser le reseau
+        noeud_entree = 0
+
+        noeuds = {
+            0: position_entree
+        }
+
+        arcs = []
+
+        prochain_id = 1
+
+        # Cout de placement d'un noeud
+        def cout_noeud(position):
+
+            ligne, colonne = position
+
+            if t.cases[ligne][colonne] == Case.OBSTACLE:
+                return 2
+
+            return 1
+
+        # 3. Raccorder progressivement tous les clients
+        while True:
+
+            positions_existantes = set(noeuds.values())
+
+            clients_non_connectes = [
+                client for client in clients
+                if client not in positions_existantes
+            ]
+
+            if not clients_non_connectes:
+                break
+
+            # 4. Dijkstra multi-source
+            distances = {}
+            predecesseurs = {}
+
+            file = []
+
+            # Tous les noeuds existants sont des points de depart
+            for identifiant, position in noeuds.items():
+
+                distances[position] = 0
+
+                heapq.heappush(
+                    file,
+                    (0, position)
+                )
+
+            client_trouve = None
+
+            while file:
+
+                distance, position = heapq.heappop(file)
+
+                if distance != distances[position]:
+                    continue
+
+                # Un client non encore connecte est atteint
+                if position in clients_non_connectes:
+                    client_trouve = position
+                    break
+
+                ligne, colonne = position
+
+                voisins = [
+                    (ligne - 1, colonne),
+                    (ligne + 1, colonne),
+                    (ligne, colonne - 1),
+                    (ligne, colonne + 1)
+                ]
+
+                for voisin in voisins:
+
+                    l, c = voisin
+
+                    # Verifier les limites du terrain
+                    if not (0 <= l < t.hauteur and
+                            0 <= c < t.largeur):
+                        continue
+
+                    # Cout de l'arc + cout du nouveau noeud
+                    cout = 1.5
+
+                    if voisin not in positions_existantes:
+                        cout += cout_noeud(voisin)
+
+                    nouvelle_distance = distance + cout
+
+                    if (voisin not in distances or
+                            nouvelle_distance < distances[voisin]):
+
+                        distances[voisin] = nouvelle_distance
+                        predecesseurs[voisin] = position
+
+                        heapq.heappush(
+                            file,
+                            (nouvelle_distance, voisin)
+                        )
+
+            if client_trouve is None:
+                print("Impossible de raccorder un client.")
+                return -1, {}, []
+
+            # 5. Reconstruire le chemin trouve
+            chemin = []
+
+            position = client_trouve
+
+            while position in predecesseurs:
+                chemin.append(position)
+                position = predecesseurs[position]
+
+            chemin.append(position)
+
+            chemin.reverse()
+
+            # 6. Ajouter les nouveaux noeuds et les arcs
+            for position in chemin:
+
+                if position not in noeuds.values():
+
+                    noeuds[prochain_id] = position
+
+                    prochain_id += 1
+
+            # Construire les arcs entre les noeuds consecutifs
+            identifiants = {
+                position: identifiant
+                for identifiant, position in noeuds.items()
+            }
+
+            for i in range(len(chemin) - 1):
+
+                n1 = identifiants[chemin[i]]
+                n2 = identifiants[chemin[i + 1]]
+
+                arc = (min(n1, n2), max(n1, n2))
+
+                if arc not in arcs:
+                    arcs.append(arc)
+
+            print("Client raccorde :", client_trouve)
+
+        # 7. Afficher le resultat
+        print("\n========== RESULTAT AUTOMATIQUE ==========")
+
+        print("\nNoeud entree :", noeud_entree)
+
+        print("\nNoeuds :")
+        print(noeuds)
+
+        print("\nArcs :")
+        print(arcs)
+
+        print("\nNombre de noeuds :", len(noeuds))
+        print("Nombre d'arcs :", len(arcs))
+        # Calcul du coût total
+        cout_total = 0
+
+        # Coût des noeuds
+        for position in noeuds.values():
+          cout_total += cout_noeud(position)
+
+        # Coût des arcs
+        cout_total += len(arcs) * 1.5
+
+        print("\nCoût des noeuds :", sum(cout_noeud(p) for p in noeuds.values()), "M€")
+        print("Coût des arcs :", len(arcs) * 1.5, "M€")
+        print("Coût total du réseau :", cout_total, "M€")
+        return noeud_entree, noeuds, arcs
+
+
 
